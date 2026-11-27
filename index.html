@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>لوحة المايك والحالة - الماب</title>
+  <title>مزامنة حالة المايك مع الماب</title>
   <style>
     * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
     body {
@@ -15,7 +15,7 @@
       color: #f3f6f1;
     }
     .card {
-      width: min(440px, 92vw);
+      width: min(460px, 92vw);
       background: #171d15;
       border: 2px solid #568a42;
       border-radius: 16px;
@@ -24,13 +24,24 @@
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
     }
     h1 { margin: 0 0 8px; font-size: 22px; color: #f2c249; }
-    p { margin: 0 0 20px; color: #c7d0c3; font-size: 14px; line-height: 1.6; }
+    p { margin: 0 0 16px; color: #c7d0c3; font-size: 14px; line-height: 1.6; }
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      margin-bottom: 12px;
+      border-radius: 10px;
+      border: 1px solid #3c5932;
+      background: #0f130e;
+      color: #fff;
+      font-size: 13px;
+      direction: ltr;
+    }
     .status-pill {
       display: inline-block;
       padding: 8px 16px;
       border-radius: 999px;
       font-weight: bold;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
       background: #2b1818;
       color: #ff7878;
       border: 1px solid #ff7878;
@@ -51,33 +62,106 @@
       background: #22b11c;
       color: #fff;
     }
-    button:hover { opacity: 0.92; }
-    .note {
-      margin-top: 16px;
-      font-size: 12px;
-      color: #9aa596;
+    .msg {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #d5dec9;
+      min-height: 18px;
     }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>تحكم وحالة المايك</h1>
-    <p>صفحة ويب مستضافة باستمرار على GitHub Pages لمتابعة حالة المايك والملاحظات الخاصة بالماب.</p>
+    <h1>تحكم المايك للماب</h1>
+    <p>عند تشغيل المايك هنا يتم تحديث <code>mic-status.json</code> ليقرأه الماب ويعرض أن المايك شغال.</p>
+
+    <input id="ownerInput" type="text" placeholder="GitHub Username (مثال: myuser)" />
+    <input id="repoInput" type="text" placeholder="Repository Name (مثال: my-map-mic)" />
+    <input id="tokenInput" type="password" placeholder="Fine-Grained Token (Contents: Read & Write)" />
+
     <div id="statusPill" class="status-pill">المايك: مكتوم</div>
     <button id="toggleBtn" type="button">تبديل حالة المايك</button>
-    <div class="note">ملاحظة: التحدث الصوتي الفعلي داخل Roblox يتم عبر إعدادات الصوت في Roblox نفسها وليس عبر صفحة ويب خارجية.</div>
+    <div id="msgBox" class="msg"></div>
   </div>
 
   <script>
-    let micActive = false;
-    const pill = document.getElementById("statusPill");
-    const btn = document.getElementById("toggleBtn");
+    const ownerEl = document.getElementById("ownerInput");
+    const repoEl = document.getElementById("repoInput");
+    const tokenEl = document.getElementById("tokenInput");
+    const pillEl = document.getElementById("statusPill");
+    const btnEl = document.getElementById("toggleBtn");
+    const msgEl = document.getElementById("msgBox");
 
-    btn.addEventListener("click", () => {
+    // حفظ بيانات الربط محلياً في متصفحك فقط لتسهيل الاستخدام
+    ownerEl.value = localStorage.getItem("gh_owner") || "";
+    repoEl.value = localStorage.getItem("gh_repo") || "";
+    tokenEl.value = localStorage.getItem("gh_token") || "";
+
+    let micActive = false;
+
+    function renderStatus() {
+      pillEl.textContent = micActive ? "المايك: شغال" : "المايك: مكتوم";
+      pillEl.classList.toggle("live", micActive);
+    }
+
+    async function syncToGitHub(newState) {
+      const owner = ownerEl.value.trim();
+      const repo = repoEl.value.trim();
+      const token = tokenEl.value.trim();
+
+      localStorage.setItem("gh_owner", owner);
+      localStorage.setItem("gh_repo", repo);
+      localStorage.setItem("gh_token", token);
+
+      if (!owner || !repo || !token) {
+        msgEl.textContent = "أدخل اسم المستخدم، اسم المستودع، والتوكن للمزامنة مع GitHub.";
+        return;
+      }
+
+      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/mic-status.json`;
+      const headers = {
+        "Authorization": `Bearer ${token}`,
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json"
+      };
+
+      msgEl.textContent = "جاري تحديث حالة المايك...";
+
+      try {
+        const getRes = await fetch(apiUrl, { headers });
+        if (!getRes.ok) throw new Error("تعذر الوصول إلى mic-status.json");
+        const getData = await getRes.json();
+
+        const payloadObj = {
+          micActive: newState,
+          updatedAt: Date.now()
+        };
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payloadObj, null, 2))));
+
+        const putRes = await fetch(apiUrl, {
+          method: "PUT",
+          headers,
+          body: JSON.stringify({
+            message: `Update mic status: ${newState ? "ON" : "OFF"}`,
+            content: encoded,
+            sha: getData.sha
+          })
+        });
+
+        if (!putRes.ok) throw new Error("فشل حفظ الحالة على GitHub");
+        msgEl.textContent = newState ? "تم تفعيل المايك في الماب." : "تم كتم المايك في الماب.";
+      } catch (err) {
+        msgEl.textContent = "خطأ: " + err.message;
+      }
+    }
+
+    btnEl.addEventListener("click", async () => {
       micActive = !micActive;
-      pill.textContent = micActive ? "المايك: شغال" : "المايك: مكتوم";
-      pill.classList.toggle("live", micActive);
+      renderStatus();
+      await syncToGitHub(micActive);
     });
+
+    renderStatus();
   </script>
 </body>
 </html>

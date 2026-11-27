@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة المايك والحالة - الماب</title>
+  <style>
+    * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #0f130e;
+      color: #f3f6f1;
+    }
+    .card {
+      width: min(440px, 92vw);
+      background: #171d15;
+      border: 2px solid #568a42;
+      border-radius: 16px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; color: #f2c249; }
+    p { margin: 0 0 20px; color: #c7d0c3; font-size: 14px; line-height: 1.6; }
+    .status-pill {
+      display: inline-block;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-weight: bold;
+      margin-bottom: 18px;
+      background: #2b1818;
+      color: #ff7878;
+      border: 1px solid #ff7878;
+    }
+    .status-pill.live {
+      background: #172e18;
+      color: #6df278;
+      border-color: #6df278;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      background: #22b11c;
+      color: #fff;
+    }
+    button:hover { opacity: 0.92; }
+    .note {
+      margin-top: 16px;
+      font-size: 12px;
+      color: #9aa596;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>تحكم وحالة المايك</h1>
+    <p>صفحة ويب مستضافة باستمرار على GitHub Pages لمتابعة حالة المايك والملاحظات الخاصة بالماب.</p>
+    <div id="statusPill" class="status-pill">المايك: مكتوم</div>
+    <button id="toggleBtn" type="button">تبديل حالة المايك</button>
+    <div class="note">ملاحظة: التحدث الصوتي الفعلي داخل Roblox يتم عبر إعدادات الصوت في Roblox نفسها وليس عبر صفحة ويب خارجية.</div>
+  </div>
+
+  <script>
+    let micActive = false;
+    const pill = document.getElementById("statusPill");
+    const btn = document.getElementById("toggleBtn");
+
+    btn.addEventListener("click", () => {
+      micActive = !micActive;
+      pill.textContent = micActive ? "المايك: شغال" : "المايك: مكتوم";
+      pill.classList.toggle("live", micActive);
+    });
+  </script>
+</body>
+</html>
